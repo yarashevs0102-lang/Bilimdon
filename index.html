@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Bilimdon</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<!-- Reklama (Adsgram): ro'yxatdan o'tgach quyidagi qatorni oching -->
+<!-- <script src="https://sad.adsgram.ai/js/sad.min.js"></script> -->
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden;background:linear-gradient(180deg,#1b1f3b,#35306b);color:#fff;font-family:system-ui,-apple-system,sans-serif;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+  #app{height:100%;max-width:480px;margin:0 auto;padding:14px 16px 18px;display:flex;flex-direction:column}
+  .screen{display:none;flex:1;flex-direction:column;min-height:0}
+  .screen.show{display:flex}
+  #mbtn{position:fixed;top:12px;right:12px;z-index:5;background:rgba(255,255,255,.14);border:0;border-radius:10px;width:40px;height:38px;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer}
+  #mbtn svg{width:22px;height:22px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  #mbtn .x{display:none}#mbtn.off .x{display:block}#mbtn.off .w{display:none}
+  .center{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+  h1{font-size:44px;margin:0 0 6px;letter-spacing:1px}
+  h2{font-size:30px;margin:0 0 6px}
+  .sub{opacity:.8;font-size:17px;margin:4px 0}
+  .big{font-size:68px;font-weight:800;color:#ffd54a;margin:6px 0}
+  .btn{display:block;width:100%;max-width:340px;margin-top:16px;padding:15px;border:0;border-radius:14px;font-size:20px;font-weight:700;background:#ffd54a;color:#222;cursor:pointer}
+  .btn.sec{background:rgba(255,255,255,.16);color:#fff;font-size:16px;padding:12px;margin-top:10px}
+  .top{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-right:48px;font-weight:700}
+  .pill{background:rgba(255,255,255,.14);border-radius:999px;padding:6px 12px;font-size:14px}
+  .bar{height:8px;background:rgba(255,255,255,.18);border-radius:8px;overflow:hidden;margin:12px 0}
+  .bar>i{display:block;height:100%;width:100%;background:#69db7c;transition:width .1s linear}
+  .qcard{background:rgba(255,255,255,.1);border-radius:16px;padding:18px 16px;font-size:21px;font-weight:700;line-height:1.3;min-height:120px;display:flex;align-items:center;justify-content:center;text-align:center}
+  .cat{font-size:12px;letter-spacing:1px;opacity:.7;text-transform:uppercase;text-align:center;margin-top:10px}
+  #opts{display:flex;flex-direction:column;gap:10px;margin-top:14px}
+  .opt{padding:15px 14px;border:2px solid transparent;border-radius:14px;background:rgba(255,255,255,.14);color:#fff;font-size:18px;font-weight:600;text-align:left;cursor:pointer}
+  .opt.ok{background:#2f9e44;border-color:#69db7c}
+  .opt.bad{background:#c92a2a;border-color:#ff6b6b}
+  .opt.gone{opacity:.15;pointer-events:none}
+  .opt:disabled{cursor:default}
+  #expl{min-height:40px;text-align:center;opacity:.9;font-size:15px;margin-top:10px}
+  #fifty{margin-top:auto;align-self:center;background:rgba(255,255,255,.16);color:#fff;border:0;border-radius:12px;padding:10px 20px;font-size:16px;font-weight:700;cursor:pointer}
+  #fifty:disabled{opacity:.35}
+  .rank{display:inline-block;background:#ffd54a;color:#222;font-weight:800;border-radius:999px;padding:6px 16px;margin:8px 0;font-size:18px}
+</style>
+</head>
+<body>
+<button id="mbtn" aria-label="Musiqa"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="#fff"/><path class="w" d="M16 9a4 4 0 010 6M18.5 6.5a8 8 0 010 11"/><path class="x" d="M17 9l5 6M22 9l-5 6"/></svg></button>
+<div id="app">
+  <div class="screen show" id="sStart"><div class="center">
+    <h1>BILIMDON</h1>
+    <p class="sub">10 ta savol, har biriga 15 soniya</p>
+    <p class="sub">Tez javob bersangiz, ko'p ball olasiz</p>
+    <p class="sub" id="bestLine"></p>
+    <button class="btn" id="goBtn">Boshlash</button>
+  </div></div>
+  <div class="screen" id="sPlay">
+    <div class="top"><span class="pill" id="qn">1 / 10</span><span class="pill" id="sc">0 ball</span></div>
+    <div class="bar"><i id="tb"></i></div>
+    <div class="qcard" id="qt"></div>
+    <div class="cat" id="qc"></div>
+    <div id="opts"></div>
+    <div id="expl"></div>
+    <button id="fifty">50:50</button>
+  </div>
+  <div class="screen" id="sEnd"><div class="center" id="endBox"></div></div>
+</div>
+
+<script>
+const tg = window.Telegram && Telegram.WebApp;
+if (tg){ try{ tg.ready(); tg.expand(); tg.setHeaderColor('#1b1f3b'); tg.setBackgroundColor('#1b1f3b'); }catch(e){}
+         try{ tg.disableVerticalSwipes(); }catch(e){} }
+const haptic = t=>{ try{ tg.HapticFeedback.impactOccurred(t||'light'); }catch(e){} };
+const notify = t=>{ try{ tg.HapticFeedback.notificationOccurred(t); }catch(e){} };
+
+const QUESTIONS = [{"c": "O'zbekiston", "q": "O'zbekiston poytaxti qaysi shahar?", "a": ["Toshkent", "Samarqand", "Buxoro", "Xiva"], "i": 0, "e": "Toshkent O'zbekistonning eng yirik shahri va poytaxti."}, {"c": "O'zbekiston", "q": "O'zbekiston mustaqilligi qaysi yili e'lon qilindi?", "a": ["1989", "1991", "1993", "1995"], "i": 1, "e": "Mustaqillik 1991-yil 1-sentabrda e'lon qilingan."}, {"c": "O'zbekiston", "q": "Konstitutsiya kuni qachon nishonlanadi?", "a": ["1-sentabr", "21-mart", "8-dekabr", "9-may"], "i": 2, "e": "Konstitutsiya 1992-yil 8-dekabrda qabul qilingan."}, {"c": "O'zbekiston", "q": "Navro'z bayrami qachon nishonlanadi?", "a": ["21-mart", "1-yanvar", "1-may", "1-sentabr"], "i": 0, "e": "Navro'z bahorning kelishi bayrami."}, {"c": "O'zbekiston", "q": "O'zbekiston bayrog'ida nechta yulduz bor?", "a": ["8", "10", "12", "14"], "i": 2, "e": "Bayroqda yarim oy va 12 ta yulduz tasvirlangan."}, {"c": "O'zbekiston", "q": "O'zbekiston pul birligi nima deb ataladi?", "a": ["Tenge", "So'm", "Manat", "Somoni"], "i": 1, "e": ""}, {"c": "O'zbekiston", "q": "Maydoni bo'yicha O'zbekistonning eng katta hududi qaysi?", "a": ["Navoiy viloyati", "Qoraqalpog'iston Respublikasi", "Buxoro viloyati", "Qashqadaryo viloyati"], "i": 1, "e": ""}, {"c": "O'zbekiston", "q": "Ichan-Qal'a qaysi shaharda joylashgan?", "a": ["Xiva", "Termiz", "Qarshi", "Nukus"], "i": 0, "e": "Ichan-Qal'a Xivaning ichki qal'asi, YuNESKO merosi."}, {"c": "O'zbekiston", "q": "Registon maydoni qaysi shaharda joylashgan?", "a": ["Buxoro", "Samarqand", "Shahrisabz", "Toshkent"], "i": 1, "e": ""}, {"c": "O'zbekiston", "q": "Orol dengizi qaysi ikki davlat hududida joylashgan?", "a": ["O'zbekiston va Turkmaniston", "O'zbekiston va Qirg'iziston", "O'zbekiston va Qozog'iston", "Qozog'iston va Tojikiston"], "i": 2, "e": "Orol dengizi hozir juda qurib qolgan."}, {"c": "Tarix", "q": "Amir Temur qaysi shaharda tug'ilgan?", "a": ["Samarqand", "Shahrisabz", "Buxoro", "Termiz"], "i": 1, "e": "Shahrisabz o'sha paytda Kesh deb atalgan."}, {"c": "Tarix", "q": "Amir Temur qaysi yili tug'ilgan?", "a": ["1136", "1236", "1336", "1436"], "i": 2, "e": ""}, {"c": "Tarix", "q": "Mirzo Ulug'bek Amir Temurning kimi bo'lgan?", "a": ["O'g'li", "Nabirasi", "Ukasi", "Vaziri"], "i": 1, "e": "Ulug'bek Temurning nabirasi, Shohruhning o'g'li."}, {"c": "Tarix", "q": "Ulug'bek rasadxonasi qaysi shaharda qurilgan?", "a": ["Buxoro", "Toshkent", "Samarqand", "Xiva"], "i": 2, "e": ""}, {"c": "Tarix", "q": "Mirzo Ulug'bek qaysi sohada mashhur bo'lgan?", "a": ["Tibbiyot", "Astronomiya", "Qurilish", "Savdo"], "i": 1, "e": "U yulduzlar jadvali \"Ziji jadidi Ko'ragoniy\" ni tuzgan."}, {"c": "Tarix", "q": "\"Algebra\" so'zi qaysi buyuk olim asari nomidan kelib chiqqan?", "a": ["Ibn Sino", "Al-Xorazmiy", "Beruniy", "Farobiy"], "i": 1, "e": "Al-Xorazmiy Xorazmda tug'ilgan."}, {"c": "Tarix", "q": "\"Tib qonunlari\" asarining muallifi kim?", "a": ["Ibn Sino", "Beruniy", "Al-Xorazmiy", "Ulug'bek"], "i": 0, "e": ""}, {"c": "Tarix", "q": "Imom al-Buxoriy qaysi mashhur to'plamni tuzgan?", "a": ["Boburnoma", "Sahihi Buxoriy", "Xamsa", "Avesto"], "i": 1, "e": "Bu hadislar to'plami."}, {"c": "Tarix", "q": "Buyuk Ipak yo'li nimalarni bog'lagan?", "a": ["Faqat Hindiston va Misrni", "Sharq va G'arbni", "Shimol va Janubni", "Faqat Xitoy va Yaponiyani"], "i": 1, "e": ""}, {"c": "Tarix", "q": "Zahiriddin Muhammad Bobur qaysi mashhur asarni yozgan?", "a": ["Boburnoma", "Xamsa", "Layli va Majnun", "O'tkan kunlar"], "i": 0, "e": ""}, {"c": "Adabiyot", "q": "Alisher Navoiy qaysi shaharda tug'ilgan?", "a": ["Samarqand", "Hirot", "Buxoro", "Toshkent"], "i": 1, "e": "Navoiy 1441-yilda Hirotda tug'ilgan."}, {"c": "Adabiyot", "q": "\"Xamsa\" asarining muallifi kim?", "a": ["Bobur", "Alisher Navoiy", "Cho'lpon", "Hamza"], "i": 1, "e": ""}, {"c": "Adabiyot", "q": "\"O'tkan kunlar\" romanining muallifi kim?", "a": ["Abdulla Qodiriy", "Oybek", "G'afur G'ulom", "Abdulla Oripov"], "i": 0, "e": "Bu o'zbek adabiyotidagi birinchi roman hisoblanadi."}, {"c": "Adabiyot", "q": "\"Sariq devni minib\" asarini kim yozgan?", "a": ["Xudoyberdi To'xtaboyev", "Said Ahmad", "Erkin Vohidov", "Pirimqul Qodirov"], "i": 0, "e": ""}, {"c": "Adabiyot", "q": "\"Hamlet\" tragediyasining muallifi kim?", "a": ["Charlz Dikkens", "Vilyam Shekspir", "Lev Tolstoy", "Viktor Gyugo"], "i": 1, "e": ""}, {"c": "Adabiyot", "q": "\"Urush va tinchlik\" romani muallifi kim?", "a": ["Fyodor Dostoyevskiy", "Lev Tolstoy", "Aleksandr Pushkin", "Anton Chexov"], "i": 1, "e": ""}, {"c": "Geografiya", "q": "Dunyodagi eng katta okean qaysi?", "a": ["Atlantika", "Hind", "Tinch", "Shimoliy Muz"], "i": 2, "e": ""}, {"c": "Geografiya", "q": "Dunyodagi eng baland tog' cho'qqisi qaysi?", "a": ["Elbrus", "Everest", "Monblan", "Kilimanjaro"], "i": 1, "e": "Everest (Chomolungma) 8849 metr atrofida."}, {"c": "Geografiya", "q": "Eng katta materik qaysi?", "a": ["Afrika", "Shimoliy Amerika", "Osiyo", "Yevropa"], "i": 2, "e": ""}, {"c": "Geografiya", "q": "Eng chuqur ko'l qaysi?", "a": ["Viktoriya", "Baykal", "Titikaka", "Ladoga"], "i": 1, "e": "Baykalning chuqurligi 1600 metrdan oshadi."}, {"c": "Geografiya", "q": "Avstraliya poytaxti qaysi shahar?", "a": ["Sidney", "Melburn", "Kanberra", "Pert"], "i": 2, "e": "Sidney eng katta shahar, lekin poytaxt Kanberra."}, {"c": "Geografiya", "q": "Turkiya poytaxti qaysi shahar?", "a": ["Istanbul", "Anqara", "Izmir", "Bursa"], "i": 1, "e": ""}, {"c": "Geografiya", "q": "Yaponiya poytaxti qaysi shahar?", "a": ["Kioto", "Osaka", "Tokio", "Nagoya"], "i": 2, "e": ""}, {"c": "Geografiya", "q": "Maydoni bo'yicha dunyodagi eng katta davlat qaysi?", "a": ["Xitoy", "AQSh", "Kanada", "Rossiya"], "i": 3, "e": ""}, {"c": "Geografiya", "q": "Misr piramidalari qaysi qit'ada joylashgan?", "a": ["Osiyo", "Afrika", "Yevropa", "Avstraliya"], "i": 1, "e": ""}, {"c": "Geografiya", "q": "Issiq cho'llar ichida eng kattasi qaysi?", "a": ["Gobi", "Sahroi Kabir", "Qoraqum", "Kalahari"], "i": 1, "e": ""}, {"c": "Fan", "q": "Suvning kimyoviy formulasi qaysi?", "a": ["CO2", "H2O", "O2", "NaCl"], "i": 1, "e": ""}, {"c": "Fan", "q": "Katta yoshli odam skeletida nechta suyak bor?", "a": ["106", "156", "206", "306"], "i": 2, "e": ""}, {"c": "Fan", "q": "O'simliklar fotosintezda qaysi gazni yutadi?", "a": ["Kislorod", "Azot", "Karbonat angidrid", "Vodorod"], "i": 2, "e": ""}, {"c": "Fan", "q": "Inson yuragida nechta kamera bor?", "a": ["2", "3", "4", "6"], "i": 2, "e": "Ikki bo'lmacha va ikki qorincha."}, {"c": "Fan", "q": "Xona haroratida suyuq holatda bo'ladigan metall qaysi?", "a": ["Temir", "Simob", "Mis", "Alyuminiy"], "i": 1, "e": ""}, {"c": "Fan", "q": "Suv dengiz sathida necha gradusda qaynaydi?", "a": ["50", "80", "100", "120"], "i": 2, "e": ""}, {"c": "Fan", "q": "Eng qattiq tabiiy modda qaysi?", "a": ["Temir", "Granit", "Kvars", "Olmos"], "i": 3, "e": ""}, {"c": "Fan", "q": "Quyoshga eng yaqin sayyora qaysi?", "a": ["Venera", "Merkuriy", "Mars", "Yer"], "i": 1, "e": ""}, {"c": "Fan", "q": "Quyosh tizimidagi eng katta sayyora qaysi?", "a": ["Saturn", "Yupiter", "Neptun", "Uran"], "i": 1, "e": ""}, {"c": "Fan", "q": "\"Qizil sayyora\" deb qaysi sayyoraga aytiladi?", "a": ["Mars", "Venera", "Yupiter", "Merkuriy"], "i": 0, "e": ""}, {"c": "Fan", "q": "Terida quyosh nuri ta'sirida qaysi vitamin hosil bo'ladi?", "a": ["A", "C", "D", "B12"], "i": 2, "e": ""}, {"c": "Fan", "q": "Kompyuterning \"miyasi\" deb qaysi qism ataladi?", "a": ["Monitor", "Protsessor", "Sichqoncha", "Klaviatura"], "i": 1, "e": ""}, {"c": "Fan", "q": "Koinotga uchgan birinchi inson kim?", "a": ["Nil Armstrong", "Yuriy Gagarin", "Gherman Titov", "Alan Shepard"], "i": 1, "e": "Gagarin 1961-yil 12-aprelda uchgan."}, {"c": "Fan", "q": "Inson Oyga birinchi marta qaysi yili qadam qo'ydi?", "a": ["1957", "1961", "1969", "1975"], "i": 2, "e": ""}, {"c": "Fan", "q": "Yorug'likning vakuumdagi tezligi taxminan qancha?", "a": ["300 km/s", "3000 km/s", "300 000 km/s", "3 000 000 km/s"], "i": 2, "e": ""}, {"c": "Fan", "q": "Elektr tokining o'lchov birligi qaysi?", "a": ["Volt", "Amper", "Vatt", "Om"], "i": 1, "e": ""}, {"c": "Sport", "q": "Futbolda maydonda bir jamoadan nechta o'yinchi bo'ladi?", "a": ["9", "10", "11", "12"], "i": 2, "e": ""}, {"c": "Sport", "q": "Yozgi Olimpiya o'yinlari necha yilda bir marta o'tkaziladi?", "a": ["2", "3", "4", "5"], "i": 2, "e": ""}, {"c": "Sport", "q": "Shaxmatda eng kuchli dona qaysi?", "a": ["Fil", "Ot", "Farzin", "Rux"], "i": 2, "e": ""}, {"c": "Sport", "q": "Shaxmat taxtasida nechta katak bor?", "a": ["36", "49", "64", "100"], "i": 2, "e": ""}, {"c": "Sport", "q": "Marafon masofasi taxminan qancha?", "a": ["21 km", "32 km", "42 km", "50 km"], "i": 2, "e": "Aniq masofa 42 km 195 metr."}, {"c": "Sport", "q": "2022-yilgi Jahon chempionatida futbol bo'yicha kim g'olib bo'ldi?", "a": ["Fransiya", "Braziliya", "Argentina", "Xorvatiya"], "i": 2, "e": "Final Qatarda o'tkazilgan."}, {"c": "Sport", "q": "Artur Taymazov qaysi sport turida Olimpiya chempioni bo'lgan?", "a": ["Boks", "Erkin kurash", "Og'ir atletika", "Suzish"], "i": 1, "e": ""}, {"c": "Umumiy", "q": "\"Mona Liza\" rasmini kim chizgan?", "a": ["Mikelanjelo", "Leonardo da Vinchi", "Pikasso", "Rembrandt"], "i": 1, "e": ""}, {"c": "Umumiy", "q": "Eyfel minorasi qaysi shaharda joylashgan?", "a": ["London", "Parij", "Rim", "Berlin"], "i": 1, "e": ""}, {"c": "Umumiy", "q": "Qadimgi dunyo etti mo'jizasidan hozirgacha saqlanib qolgani qaysi?", "a": ["Xeops piramidasi", "Rodos Kolossi", "Bobil osma bog'lari", "Iskandariya mayog'i"], "i": 0, "e": ""}, {"c": "Umumiy", "q": "Telefonni ixtiro qilgan deb kim e'tirof etiladi?", "a": ["Tomas Edison", "Aleksandr Bell", "Nikola Tesla", "Gugliyelmo Markoni"], "i": 1, "e": ""}, {"c": "Umumiy", "q": "\"Cho'l kemasi\" deb qaysi hayvonga aytiladi?", "a": ["Ot", "Eshak", "Tuya", "Buqa"], "i": 2, "e": ""}, {"c": "Umumiy", "q": "Yilning eng qisqa oyi qaysi?", "a": ["Aprel", "Fevral", "Iyun", "Noyabr"], "i": 1, "e": ""}];
+const PER_GAME = 10, TIME = 15;
+const $ = id=>document.getElementById(id);
+function show(id){ document.querySelectorAll('.screen').forEach(s=>s.classList.remove('show')); $(id).classList.add('show'); }
+function shuffle(a){ a=a.slice(); for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+
+let best=0, seen=[];
+try{ best=parseInt(localStorage.getItem('bil_best')||'0',10)||0; seen=JSON.parse(localStorage.getItem('bil_seen')||'[]'); }catch(e){}
+function saveBest(){ try{ localStorage.setItem('bil_best',best); }catch(e){} }
+function saveSeen(){ try{ localStorage.setItem('bil_seen',JSON.stringify(seen)); }catch(e){} }
+function bestLine(){ $('bestLine').textContent = best? 'Eng yaxshi natija: '+best+' ball' : ''; }
+bestLine();
+
+let game=null, timer=null, gamesPlayed=0;
+function pickQuestions(){
+  let pool = QUESTIONS.map((_,i)=>i).filter(i=>!seen.includes(i));
+  if (pool.length < PER_GAME){ seen=[]; pool = QUESTIONS.map((_,i)=>i); }
+  const ids = shuffle(pool).slice(0,PER_GAME);
+  seen = seen.concat(ids); saveSeen();
+  return ids.map(i=>{ const q=QUESTIONS[i];
+    const order = shuffle([0,1,2,3]);
+    return {c:q.c, q:q.q, a:order.map(k=>q.a[k]), i:order.indexOf(q.i), e:q.e}; });
+}
+function startGame(){
+  game = {qs:pickQuestions(), n:0, score:0, right:0, fifty:true, locked:false, left:TIME};
+  show('sPlay'); nextQ();
+}
+function nextQ(){
+  clearInterval(timer);
+  if (game.n >= PER_GAME) return endGame();
+  const q = game.qs[game.n]; game.locked=false; game.left=TIME;
+  $('qn').textContent = (game.n+1)+' / '+PER_GAME; $('sc').textContent = game.score+' ball';
+  $('qt').textContent = q.q; $('qc').textContent = q.c; $('expl').textContent=''; $('tb').style.width='100%'; $('tb').style.background='#69db7c';
+  const box=$('opts'); box.innerHTML='';
+  q.a.forEach((t,k)=>{ const b=document.createElement('button'); b.className='opt'; b.textContent=t; b.onclick=()=>answer(k); box.appendChild(b); });
+  $('fifty').disabled = !game.fifty;
+  const t0=performance.now();
+  timer=setInterval(()=>{
+    game.left = Math.max(0, TIME-(performance.now()-t0)/1000);
+    const p=game.left/TIME*100; $('tb').style.width=p+'%';
+    $('tb').style.background = p>50?'#69db7c':p>25?'#ffd43b':'#ff6b6b';
+    if (game.left<=0){ clearInterval(timer); answer(-1); }
+  },100);
+}
+function answer(k){
+  if (game.locked) return; game.locked=true; clearInterval(timer);
+  const q=game.qs[game.n], btns=[...document.querySelectorAll('.opt')];
+  btns.forEach((b,j)=>{ b.disabled=true; if (j===q.i) b.classList.add('ok'); });
+  if (k===q.i){ const pts=100+Math.round(game.left/TIME*50); game.score+=pts; game.right++; $('expl').textContent='To\'g\'ri! +'+pts+' ball'; notify('success'); }
+  else { if (k>=0) btns[k].classList.add('bad'); $('expl').textContent = (k<0?'Vaqt tugadi. ':'Noto\'g\'ri. ')+(q.e||''); notify('error'); }
+  $('sc').textContent = game.score+' ball';
+  game.n++;
+  setTimeout(nextQ, k===q.i? 1100 : 2200);
+}
+$('fifty').onclick=()=>{
+  if (!game || game.locked || !game.fifty) return;
+  game.fifty=false; $('fifty').disabled=true; haptic('medium');
+  const q=game.qs[game.n], wrong=shuffle([0,1,2,3].filter(j=>j!==q.i)).slice(0,2);
+  const btns=document.querySelectorAll('.opt'); wrong.forEach(j=>btns[j].classList.add('gone'));
+};
+function rankOf(r){ return r>=10?'Alloma':r>=9?'Donishmand':r>=7?'Bilimdon':r>=4?'Qiziquvchan':'Yangi boshlovchi'; }
+function endGame(){
+  gamesPlayed++; const isBest = game.score>best; if (isBest){ best=game.score; saveBest(); } bestLine();
+  $('endBox').innerHTML = '<h2>Natija</h2><div class="big">'+game.score+'</div>'+
+    '<p class="sub">'+PER_GAME+' tadan '+game.right+' ta to\'g\'ri javob</p><div class="rank">'+rankOf(game.right)+'</div>'+
+    '<p class="sub">'+(isBest&&game.score>0?'Yangi rekord!':'Rekord: '+best+' ball')+'</p>'+
+    '<button class="btn" id="again">Qayta o\'ynash</button><button class="btn sec" id="share">Do\'stlarga yuborish</button>';
+  show('sEnd'); notify(game.right>=7?'success':'warning');
+  $('again').onclick=()=>maybeAd(startGame);
+  $('share').onclick=share;
+}
+function share(){
+  const text = 'Bilimdon viktorinasida '+PER_GAME+' tadan '+game.right+' ta to\'g\'ri javob berdim ('+game.score+' ball, '+rankOf(game.right)+')! Mendan o\'zib keta olasanmi?';
+  const BOT_LINK = 'https://t.me/Tangaovi_uz_bot/bilimdon';
+  const url = 'https://t.me/share/url?url='+encodeURIComponent(BOT_LINK)+'&text='+encodeURIComponent(text);
+  if (tg && tg.openTelegramLink) tg.openTelegramLink(url); else window.open(url,'_blank');
+}
+// Reklama: Adsgram'dan blockId olgach shu yerga yozing (masalan "int-12345")
+const ADSGRAM_BLOCK_ID = null;
+function maybeAd(next){
+  if (ADSGRAM_BLOCK_ID && window.Adsgram && gamesPlayed % 2 === 0){
+    try { window.Adsgram.init({ blockId: ADSGRAM_BLOCK_ID }).show().then(next).catch(next); return; } catch(e){}
+  }
+  next();
+}
+$('goBtn').onclick = ()=> startGame();
+
+// ---------- Orqa fon musiqasi (o'yin ichida yaratiladi, fayl kerak emas) ----------
+const Music = (()=>{
+  let ctx=null, master=null, bus=null, started=false, on=true, nextT=0, idx=0, timer=null;
+  try{ on = localStorage.getItem('bil_music')!=='0'; }catch(e){}
+  const CH = [[48,55,59,64],[45,52,55,60],[41,48,52,57],[43,50,55,59]]; // Cmaj7, Am7, Fmaj7, G6
+  const PENT = [72,74,76,79,81,84];
+  const mf = m=> 440*Math.pow(2,(m-69)/12);
+  const btn = document.getElementById('mbtn');
+  function paint(){ btn.classList.toggle('off', !on); }
+  function impulse(c){ const r=c.sampleRate, len=Math.floor(r*3.2), b=c.createBuffer(2,len,r);
+    for(let ch=0;ch<2;ch++){ const d=b.getChannelData(ch); for(let i=0;i<len;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/len,3); } return b; }
+  function init(){
+    const AC = window.AudioContext||window.webkitAudioContext; if(!AC) return false;
+    ctx = new AC(); master = ctx.createGain(); master.gain.value = 0;
+    const lp = ctx.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=2400;
+    bus = ctx.createGain(); bus.gain.value = 1;
+    const dry = ctx.createGain(); dry.gain.value = 0.7;
+    const conv = ctx.createConvolver(); conv.buffer = impulse(ctx);
+    const wet = ctx.createGain(); wet.gain.value = 0.55;
+    bus.connect(lp); lp.connect(dry); lp.connect(conv); conv.connect(wet);
+    dry.connect(master); wet.connect(master);
+    const an = ctx.createAnalyser(); master.connect(an); Music._an = an;
+    const comp = ctx.createDynamicsCompressor(); comp.threshold.value=-14; comp.ratio.value=6; master.connect(comp); comp.connect(ctx.destination);
+    return true;
+  }
+  function pad(t,dur,notes){
+    notes.forEach((n,k)=>{ [-7,7].forEach(det=>{
+      const o=ctx.createOscillator(); o.type = k%2? 'sine':'triangle'; o.frequency.value=mf(n); o.detune.value=det;
+      const g=ctx.createGain(); g.gain.setValueAtTime(0.0001,t);
+      g.gain.linearRampToValueAtTime(0.10,t+dur*0.45); g.gain.linearRampToValueAtTime(0.0001,t+dur+1.8);
+      o.connect(g); g.connect(bus); o.start(t); o.stop(t+dur+1.9);
+    }); });
+  }
+  function pluck(t,n){
+    const o=ctx.createOscillator(); o.type='sine'; o.frequency.value=mf(n);
+    const g=ctx.createGain(); g.gain.setValueAtTime(0.0001,t); g.gain.linearRampToValueAtTime(0.20,t+0.015);
+    g.gain.exponentialRampToValueAtTime(0.0001,t+2.4);
+    o.connect(g); g.connect(bus); o.start(t); o.stop(t+2.5);
+  }
+  function chime(){ if(!ctx) return; const t=ctx.currentTime+0.05; [72,76,79].forEach((n,i)=>pluck(t+i*0.28,n)); }
+  function tick(){
+    if(!ctx || ctx.state!=='running') return;
+    while(nextT < ctx.currentTime+2){
+      const ch = CH[idx%CH.length]; pad(nextT, 8, ch);
+      const times=[0.6,2.4,4.2,6.0], used=[];
+      times.forEach(tt=>{ if(Math.random()<0.8){ let n; do{ n=PENT[Math.floor(Math.random()*PENT.length)]; }while(used.includes(n)&&used.length<PENT.length); used.push(n); pluck(nextT+tt+Math.random()*0.5, n); } });
+      idx++; nextT += 8;
+    }
+  }
+  function fade(v,sec){ if(!master) return; const t=ctx.currentTime; master.gain.cancelScheduledValues(t); master.gain.setValueAtTime(master.gain.value,t); master.gain.linearRampToValueAtTime(v,t+sec); }
+  let keep=null;
+  function silentLoop(){
+    try{ if(navigator.audioSession) navigator.audioSession.type='playback'; }catch(e){}
+    try{
+      if(!keep){
+        const n=8000, buf=new Uint8Array(44+n), dv=new DataView(buf.buffer);
+        const w=(o,str)=>{ for(let i=0;i<str.length;i++) buf[o+i]=str.charCodeAt(i); };
+        w(0,'RIFF'); dv.setUint32(4,36+n,true); w(8,'WAVE'); w(12,'fmt '); dv.setUint32(16,16,true); dv.setUint16(20,1,true); dv.setUint16(22,1,true);
+        dv.setUint32(24,8000,true); dv.setUint32(28,8000,true); dv.setUint16(32,1,true); dv.setUint16(34,8,true); w(36,'data'); dv.setUint32(40,n,true);
+        for(let i=0;i<n;i++) buf[44+i]=128;
+        keep=new Audio(URL.createObjectURL(new Blob([buf],{type:'audio/wav'}))); keep.loop=true; keep.volume=0.01;
+      }
+      keep.play().catch(()=>{});
+    }catch(e){}
+  }
+  function start(){
+    if(!on) return;
+    silentLoop();
+    if(!ctx && !init()) return;
+    const go=()=>{ if(!started){ started=true; nextT=ctx.currentTime+0.2; timer=setInterval(tick,500); } tick(); fade(0.9,1.5); chime(); };
+    if(ctx.state==='suspended') ctx.resume().then(go).catch(()=>{}); else go();
+  }
+  function stop(){ if(!ctx) return; fade(0,0.5); setTimeout(()=>{ if(!on && ctx) ctx.suspend(); },650); }
+  function toggle(){ on=!on; try{localStorage.setItem('bil_music', on?'1':'0');}catch(e){} paint(); on? start() : stop(); }
+  btn.addEventListener('click', e=>{ e.stopPropagation(); toggle(); });
+  const first = ()=>{ start(); };
+  document.addEventListener('pointerdown', first, {once:true});
+  document.addEventListener('keydown', first, {once:true});
+  document.addEventListener('visibilitychange', ()=>{ if(!ctx) return; if(document.hidden) ctx.suspend(); else if(on) ctx.resume(); });
+  paint();
+  return {start, toggle, get on(){return on;}, get ctx(){return ctx;}};
+})();
+
+</script>
+</body>
+</html>
