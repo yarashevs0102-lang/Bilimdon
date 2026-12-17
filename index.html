@@ -39,6 +39,8 @@
   #fifty{margin-top:auto;align-self:center;background:rgba(255,255,255,.16);color:#fff;border:0;border-radius:12px;padding:10px 20px;font-size:16px;font-weight:700;cursor:pointer}
   #fifty:disabled{opacity:.35}
   .rank{display:inline-block;background:#ffd54a;color:#222;font-weight:800;border-radius:999px;padding:6px 16px;margin:8px 0;font-size:18px}
+.mk{display:inline-block;width:22px;height:22px;border-radius:6px;margin:2px;background:#555}.mk.g{background:#2f9e44}.mk.r{background:#c92a2a}
+  #dailyBtn{margin-top:18px}
 </style>
 </head>
 <body>
@@ -49,7 +51,9 @@
     <p class="sub">10 ta savol, har biriga 15 soniya</p>
     <p class="sub">Tez javob bersangiz, ko'p ball olasiz</p>
     <p class="sub" id="bestLine"></p>
-    <button class="btn" id="goBtn">Boshlash</button>
+    <p class="sub" id="streakLine"></p>
+    <button class="btn" id="dailyBtn">Kunlik savollar</button>
+    <button class="btn sec" id="goBtn">Oddiy o'yin</button>
   </div></div>
   <div class="screen" id="sPlay">
     <div class="top"><span class="pill" id="qn">1 / 10</span><span class="pill" id="sc">0 ball</span></div>
@@ -93,8 +97,9 @@ function pickQuestions(){
     const order = shuffle([0,1,2,3]);
     return {c:q.c, q:q.q, a:order.map(k=>q.a[k]), i:order.indexOf(q.i), e:q.e}; });
 }
-function startGame(){
-  game = {qs:pickQuestions(), n:0, score:0, right:0, fifty:true, locked:false, left:TIME};
+function startGame(isDaily){
+  isDaily = (isDaily===true);
+  game = {daily:isDaily, qs:isDaily?pickDaily(todayNum()):pickQuestions(), n:0, score:0, right:0, fifty:true, locked:false, left:TIME, marks:[]};
   show('sPlay'); nextQ();
 }
 function nextQ(){
@@ -121,6 +126,7 @@ function answer(k){
   if (k===q.i){ const pts=100+Math.round(game.left/TIME*50); game.score+=pts; game.right++; $('expl').textContent='To\'g\'ri! +'+pts+' ball'; notify('success'); }
   else { if (k>=0) btns[k].classList.add('bad'); $('expl').textContent = (k<0?'Vaqt tugadi. ':'Noto\'g\'ri. ')+(q.e||''); notify('error'); }
   $('sc').textContent = game.score+' ball';
+  game.marks.push(k===q.i?1:0);
   game.n++;
   setTimeout(nextQ, k===q.i? 1100 : 2200);
 }
@@ -132,21 +138,66 @@ $('fifty').onclick=()=>{
 };
 function rankOf(r){ return r>=10?'Alloma':r>=9?'Donishmand':r>=7?'Bilimdon':r>=4?'Qiziquvchan':'Yangi boshlovchi'; }
 function endGame(){
+  if (game.daily) return endDaily();
   gamesPlayed++; const isBest = game.score>best; if (isBest){ best=game.score; saveBest(); } bestLine();
   $('endBox').innerHTML = '<h2>Natija</h2><div class="big">'+game.score+'</div>'+
     '<p class="sub">'+PER_GAME+' tadan '+game.right+' ta to\'g\'ri javob</p><div class="rank">'+rankOf(game.right)+'</div>'+
     '<p class="sub">'+(isBest&&game.score>0?'Yangi rekord!':'Rekord: '+best+' ball')+'</p>'+
-    '<button class="btn" id="again">Qayta o\'ynash</button><button class="btn sec" id="share">Do\'stlarga yuborish</button>';
+    '<button class="btn" id="again">Qayta o\'ynash</button><button class="btn sec" id="share">Do\'stlarga yuborish</button><button class="btn sec" id="toMenu">Menyu</button>';
   show('sEnd'); notify(game.right>=7?'success':'warning');
-  $('again').onclick=()=>maybeAd(startGame);
-  $('share').onclick=share;
+  $('again').onclick=()=>maybeAd(()=>startGame(false));
+  $('share').onclick=()=>share('Bilimdon viktorinasida '+PER_GAME+' tadan '+game.right+' ta to\'g\'ri javob berdim ('+game.score+' ball, '+rankOf(game.right)+')! Mendan o\'zib keta olasanmi?');
+  $('toMenu').onclick=toMenu;
 }
-function share(){
-  const text = 'Bilimdon viktorinasida '+PER_GAME+' tadan '+game.right+' ta to\'g\'ri javob berdim ('+game.score+' ball, '+rankOf(game.right)+')! Mendan o\'zib keta olasanmi?';
+function share(text){
   const BOT_LINK = 'https://t.me/Tangaovi_uz_bot/bilimdon';
   const url = 'https://t.me/share/url?url='+encodeURIComponent(BOT_LINK)+'&text='+encodeURIComponent(text);
   if (tg && tg.openTelegramLink) tg.openTelegramLink(url); else window.open(url,'_blank');
 }
+
+/* ---------- Kunlik savollar ---------- */
+function getJ(k,d){ try{ const v=localStorage.getItem(k); return v?JSON.parse(v):d; }catch(e){ return d; } }
+function setJ(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} }
+function todayNum(){ return (window.__day!=null)? window.__day : Math.floor((Date.now()+5*3600000)/86400000); } // Toshkent vaqti
+function dateStr(day){ const d=new Date(day*86400000); return String(d.getUTCDate()).padStart(2,'0')+'.'+String(d.getUTCMonth()+1).padStart(2,'0')+'.'+d.getUTCFullYear(); }
+function mulberry32(a){ return function(){ a|=0; a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
+function seededShuffle(arr,rng){ arr=arr.slice(); for(let i=arr.length-1;i>0;i--){ const j=Math.floor(rng()*(i+1)); [arr[i],arr[j]]=[arr[j],arr[i]]; } return arr; }
+function pickDaily(day){
+  const rng=mulberry32((day*2654435761)>>>0);
+  const ids=seededShuffle(QUESTIONS.map((_,i)=>i),rng).slice(0,PER_GAME);
+  return ids.map(i=>{ const q=QUESTIONS[i]; const order=seededShuffle([0,1,2,3],rng);
+    return {c:q.c, q:q.q, a:order.map(k=>q.a[k]), i:order.indexOf(q.i), e:q.e}; });
+}
+function streakNow(){ const s=getJ('bil_streak',null); if(!s)return 0; const d=todayNum(); return (s.last===d||s.last===d-1)?s.n:0; }
+function dailyDone(){ const d=getJ('bil_daily',null); return (d&&d.day===todayNum())?d:null; }
+function updateStart(){
+  bestLine();
+  const st=streakNow(); $('streakLine').textContent = st? 'Kunlik seriya: '+st+' kun' : '';
+  $('dailyBtn').textContent = dailyDone()? 'Bugungi natija' : 'Kunlik savollar';
+}
+function marksHtml(marks){ return marks.map(m=>'<span class="mk '+(m?'g':'r')+'"></span>').join(''); }
+function renderDaily(d, isNew){
+  const st=streakNow();
+  $('endBox').innerHTML = '<h2>Kunlik natija</h2><p class="sub">'+dateStr(d.day)+'</p><div class="big">'+d.score+'</div>'+
+    '<div>'+marksHtml(d.marks)+'</div>'+
+    '<p class="sub">'+PER_GAME+' tadan '+d.right+' ta to\'g\'ri javob</p><div class="rank">'+rankOf(d.right)+'</div>'+
+    '<p class="sub">Kunlik seriya: '+st+' kun</p>'+
+    (isNew?'':'<p class="sub" style="font-size:14px">Yangi savollar ertaga (Toshkent vaqti bilan yarim tundan keyin)</p>')+
+    '<button class="btn" id="dshare">Do\'stlarga yuborish</button><button class="btn sec" id="dnormal">Oddiy o\'yin</button><button class="btn sec" id="toMenu">Menyu</button>';
+  show('sEnd');
+  $('dshare').onclick=()=>share('Bilimdon, kunlik savollar '+dateStr(d.day)+': '+d.right+'/'+PER_GAME+' '+d.marks.map(m=>m?'🟩':'🟥').join('')+' ('+d.score+' ball). Seriya: '+st+' kun. Sen necha topasan?');
+  $('dnormal').onclick=()=>maybeAd(()=>startGame(false));
+  $('toMenu').onclick=toMenu;
+}
+function endDaily(){
+  gamesPlayed++;
+  const day=todayNum(); let s=getJ('bil_streak',{last:0,n:0});
+  if (s.last!==day){ s.n=(s.last===day-1)?s.n+1:1; s.last=day; setJ('bil_streak',s); }
+  const d={day:day,score:game.score,right:game.right,marks:game.marks};
+  setJ('bil_daily',d); updateStart(); notify(game.right>=7?'success':'warning');
+  renderDaily(d,true);
+}
+function toMenu(){ show('sStart'); updateStart(); }
 // Reklama: Adsgram'dan blockId olgach shu yerga yozing (masalan "int-12345")
 const ADSGRAM_BLOCK_ID = null;
 function maybeAd(next){
@@ -155,7 +206,9 @@ function maybeAd(next){
   }
   next();
 }
-$('goBtn').onclick = ()=> startGame();
+$('goBtn').onclick = ()=> startGame(false);
+$('dailyBtn').onclick = ()=>{ const d=dailyDone(); if(d) renderDaily(d,false); else startGame(true); };
+updateStart();
 
 // ---------- Orqa fon musiqasi (o'yin ichida yaratiladi, fayl kerak emas) ----------
 const Music = (()=>{
